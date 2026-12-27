@@ -5,5 +5,5 @@ type: application
 version: 0.3.0
 appVersion: "0.3.0"
 annotations:
-  licenses: AGPL-3.0-or-later
+  licenses: LicenseRef-LOSL-1.0
 home: https://github.com/LunarLabsLLC/Aether

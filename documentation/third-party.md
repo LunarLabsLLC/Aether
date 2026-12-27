@@ -1,6 +1,6 @@
 # Third-party components
 
-Aether's own code is AGPL-3.0-or-later. The components below are either Go or npm dependencies that are compiled into Aether's binaries, or separate services that run in their own containers. JMAP is implemented in the API and does not add a module.
+Aether's own code is under the LunarLabs Open Source License 1.0. The components below are either Go or npm dependencies that are compiled into Aether's binaries, or separate services that run in their own containers. JMAP is implemented in the API and does not add a module.
 
 ## Services
 
@@ -30,11 +30,11 @@ Aether's own code is AGPL-3.0-or-later. The components below are either Go or np
 
 ## Web
 
-Next.js, React, TanStack Query, React Hook Form, Zod, Radix UI, shadcn/ui, lucide-react, sonner, and next-themes are MIT licensed. Tiptap's core packages are also MIT. `node-forge` (S/MIME in the browser) is BSD-3-Clause. `openpgp` (OpenPGP in the browser) is LGPL-3.0-or-later; Aether itself is AGPL-3.0-or-later, which can combine with that license. Neither library is used to decrypt mail on the server.
+Next.js, React, TanStack Query, React Hook Form, Zod, Radix UI, shadcn/ui, lucide-react, sonner, and next-themes are MIT licensed. Tiptap's core packages are also MIT. `node-forge` (S/MIME in the browser) is BSD-3-Clause. `openpgp` (OpenPGP in the browser) is LGPL-3.0-or-later; it stays under that license inside Aether's web bundle. Neither library is used to decrypt mail on the server.
 
 The fonts Archivo, Inter, and JetBrains Mono are licensed under the SIL Open Font License 1.1. Their licence files are shipped in `brand/fonts/`.
 
-The Lunar Labs logo and brand assets in `brand/` are trademarks of Lunar Labs. They are not covered by the AGPL, and forks must not use them to imply endorsement.
+The Lunar Labs logo and brand assets in `brand/` are trademarks of Lunar Labs. They are not covered by Aether's license, and forks must not use them to imply endorsement.
 
 ## Before a release
 

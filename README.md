@@ -1,7 +1,7 @@
 <h1><img src=".github/assets/banner.png" alt="Aether: open-source, self-hosted email platform" width="100%"></h1>
 
 [![Release](https://img.shields.io/github/v/tag/LunarLabsLLC/Aether?sort=semver&style=flat&label=release&labelColor=2a2724&color=fa7e26)](CHANGELOG.md)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-57534d?style=flat&labelColor=2a2724)](LICENSE)
+[![License: LOSL-1.0](https://img.shields.io/badge/license-LOSL--1.0-57534d?style=flat&labelColor=2a2724)](LICENSE)
 [![Docker Compose](https://img.shields.io/badge/docker%20compose-v2-57534d?style=flat&labelColor=2a2724)](#requirements)
 
 **Aether is an open-source email platform that you host yourself.** It runs your mail server, webmail, calendar and contacts from one Docker Compose file, and people sign in with a local account, [Halo](https://github.com/LunarLabsLLC/Halo) or any OpenID Connect provider.
@@ -305,6 +305,6 @@ Postfix trusts only loopback, so a client without authentication can deliver onl
 
 ## License
 
-Aether is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). Postfix, Dovecot, Rspamd, Valkey and PostgreSQL run as separate processes under their own licenses; [third-party components](documentation/third-party.md) lists them.
+Aether is licensed under the [LunarLabs Open Source License 1.0](LICENSE). Postfix, Dovecot, Rspamd, Valkey and PostgreSQL run as separate processes under their own licenses; [third-party components](documentation/third-party.md) lists them.
 
 Aether is a Lunar Labs project.

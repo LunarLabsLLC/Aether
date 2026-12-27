@@ -25,4 +25,4 @@ If an AI tool helped, name it and say which parts it wrote:
 
 - [ ] This branch is in a fork, and **Allow edits by maintainers** is turned on
 
-By opening this pull request, you agree that your contribution is licensed under AGPL-3.0-or-later.
+By opening this pull request, you agree that your contribution is licensed under the LunarLabs Open Source License 1.0.
