@@ -3,8 +3,8 @@ info:
   title: Aether API
   version: 0.3.0
   license:
-    name: AGPL-3.0-or-later
-    identifier: AGPL-3.0-or-later
+    name: LunarLabs Open Source License 1.0
+    url: https://github.com/LunarLabsLLC/Aether/blob/main/LICENSE
 servers:
   - url: /api/v1
 security:

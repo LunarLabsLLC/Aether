@@ -46,7 +46,7 @@ We evaluated two options: an integrated server such as Stalwart, and the Postfix
   | Valkey | BSD-3 |
   | PostgreSQL | PostgreSQL License |
 
-  None of them is linked into the AGPL code.
+  None of them is linked into Aether's code.
 - **No feature gating.** Some integrated servers keep features behind a separate enterprise licence. Every feature Aether needs from this stack is in the free edition.
 - **Separation of concerns.** Mail transport, mailbox storage, and filtering are separate processes. Each can be upgraded, scaled, or replaced on its own.
 
