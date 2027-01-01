@@ -105,7 +105,11 @@ func (s *Server) scimResource(p *providerRow, u scimRow) scimUser {
 	return out
 }
 
-const scimReach = `EXISTS (SELECT 1 FROM user_identities i WHERE i.provider_id = $1 AND i.user_id = u.id) AND NOT u.is_platform_admin`
+const scimLinked = `EXISTS (SELECT 1 FROM user_identities i WHERE i.provider_id = $1 AND i.user_id = u.id) AND NOT u.is_platform_admin`
+
+const scimReach = scimLinked + ` AND EXISTS (SELECT 1 FROM oidc_providers op WHERE op.id = $1 AND (op.allowed_domains = '{}' OR lower(substring(u.email FROM '[^@]*$')) = ANY(op.allowed_domains)))`
+
+const scimDomainNotAllowed = "This identity provider is not allowed to manage accounts on this email domain."
 
 const scimRowColumns = `u.id, u.email, u.display_name, u.status, coalesce((SELECT subject FROM user_identities WHERE provider_id = $1 AND user_id = u.id LIMIT 1), '')`
 
@@ -158,13 +162,17 @@ func (s *Server) scimUserFromPath(w http.ResponseWriter, r *http.Request, p *pro
 		scimError(w, http.StatusNotFound, "", "No such user.")
 		return scimRow{}, false
 	}
-	u, err := scanSCIMRow(s.db.QueryRow(r.Context(), `SELECT `+scimRowColumns+` FROM users u WHERE u.id = $2 AND `+scimReach, p.ID, id))
+	u, err := scanSCIMRow(s.db.QueryRow(r.Context(), `SELECT `+scimRowColumns+` FROM users u WHERE u.id = $2 AND `+scimLinked, p.ID, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		scimError(w, http.StatusNotFound, "", "No such user.")
 		return scimRow{}, false
 	}
 	if err != nil {
 		s.internalError(w, r, err)
+		return scimRow{}, false
+	}
+	if !p.allowsEmail(u.Email) {
+		scimError(w, http.StatusBadRequest, "invalidValue", scimDomainNotAllowed)
 		return scimRow{}, false
 	}
 	return u, true
@@ -214,6 +222,10 @@ func (s *Server) scimCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ExternalID == "" {
 		scimError(w, http.StatusBadRequest, "invalidValue", "externalId is required so the account stays linked to this provider.")
+		return
+	}
+	if !p.allowsEmail(email) {
+		scimError(w, http.StatusBadRequest, "invalidValue", scimDomainNotAllowed)
 		return
 	}
 	var userID string
@@ -287,7 +299,7 @@ func (s *Server) scimLink(ctx context.Context, tx pgx.Tx, p *providerRow, userID
 			}
 		}
 	}
-	return s.linkMailboxForIdentity(ctx, tx, userID, email, true)
+	return s.linkMailboxForIdentity(ctx, tx, p, userID, email, true)
 }
 
 func (s *Server) scimReplaceUser(w http.ResponseWriter, r *http.Request) {

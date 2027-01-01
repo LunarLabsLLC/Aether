@@ -32,6 +32,7 @@ const knownLoginErrors = new Set([
   "invalid_token",
   "email_unverified",
   "not_provisioned",
+  "domain_not_allowed",
   "account_disabled",
   "limit_reached",
   "shared_mailbox",

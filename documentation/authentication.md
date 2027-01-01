@@ -37,6 +37,7 @@ Halo does not publish role or tenant claims, so Aether maps Halo groups to Aethe
 2. Enter the issuer URL. Aether fetches the discovery document and shows whether PKCE S256 and the `groups` claim are available.
 3. Enter the client ID and client secret. The secret is encrypted at rest.
 4. Optionally configure provisioning:
+   - **Allowed email domains:** the domains this provider may act for. Set it whenever the server hosts more than one organization; see [Allowed email domains](#allowed-email-domains).
    - **Auto-provision:** creates an Aether account on first sign-in. If the user's verified email belongs to a verified Aether domain, it also creates that mailbox and adds the user to the domain's organization. An address containing `*` or `?` is never provisioned; that sign-in fails with `not_provisioned`. The new mailbox gets the domain's or organization's default quota. If the organization is at its mailbox or storage limit, the sign-in fails with `limit_reached` and no account is created.
    - **Administrator group:** members of this Halo group become platform administrators.
    - **Group mappings:** members of a Halo group get the mapped role (any built-in role such as `owner`, `admin`, `domain_admin`, `helpdesk`, `list_admin`, `auditor` or `member`, or a custom organization role) with optional domain scopes in an organization. See [Roles and permissions](roles.md).
@@ -52,6 +53,20 @@ On sign-in, Aether looks for the account in this order:
 3. If auto-provisioning is on, a new account.
 
 Otherwise sign-in fails with `not_provisioned`. Aether never stores Halo passwords.
+
+### Allowed email domains
+
+Identity providers belong to the whole server, not to one organization. On a server that hosts more than one organization, list each provider's own email domains under **Allowed email domains** (`allowedDomains` in the API). An empty list allows any domain.
+
+Domains match exactly and ignore case: `example.com` does not include `mail.example.com`, which needs its own entry. Enter internationalized domains in their `xn--` form, as for mail domains. While the list is set:
+
+- A sign-in is refused with `domain_not_allowed`, and nothing is changed, when the linked account's email address in Aether is on another domain. For a person who is not linked yet, the verified email from the provider is checked instead.
+- A mailbox is linked or created only if its address is on a listed domain.
+- Access tokens from the provider are refused for accounts on other domains.
+- SCIM `/Users` requests for an address or account on another domain return `400 invalidValue`. Lists and groups leave those accounts out, and they cannot be added to a group.
+- Webhook events for accounts on other domains are accepted and change nothing.
+
+The list applies to accounts that were linked before it was set. Web sessions that are already open last until they expire, and a mail access token accepted in the last 5 minutes can still be used for the rest of that time. A provider can no longer suspend or restore an account outside its list, so do that in Aether. Updating a provider through the API without `allowedDomains` keeps the stored list.
 
 ### Disabled and deprovisioned users
 

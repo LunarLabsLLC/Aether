@@ -150,8 +150,8 @@ func (s *Server) introspectMailToken(ctx context.Context, token string) (string,
 		if info.ClientID != p.ClientID && !slices.Contains(aud, p.ClientID) && !slices.Contains(aud, audience) {
 			continue
 		}
-		var userID string
-		if err := s.db.QueryRow(ctx, `SELECT user_id FROM user_identities WHERE provider_id = $1 AND subject = $2`, p.ID, info.Subject).Scan(&userID); err != nil {
+		var userID, email string
+		if err := s.db.QueryRow(ctx, `SELECT u.id, u.email FROM user_identities i JOIN users u ON u.id = i.user_id WHERE i.provider_id = $1 AND i.subject = $2`, p.ID, info.Subject).Scan(&userID, &email); err != nil || !p.allowsEmail(email) {
 			continue
 		}
 		var expiry time.Time

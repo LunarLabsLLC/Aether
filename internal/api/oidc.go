@@ -22,21 +22,22 @@ import (
 const stateCookie = "aether_oidc_state"
 
 type providerRow struct {
-	ID            string
-	Slug          string
-	Name          string
-	Kind          string
-	Issuer        string
-	ClientID      string
-	ClientSecret  []byte
-	WebhookSecret []byte
-	Scopes        []string
-	AutoProvision bool
-	AdminGroup    string
-	GroupMappings []groupMapping
-	Enabled       bool
-	UpdatedAt     time.Time
-	SCIMTokenHash string
+	ID             string
+	Slug           string
+	Name           string
+	Kind           string
+	Issuer         string
+	ClientID       string
+	ClientSecret   []byte
+	WebhookSecret  []byte
+	Scopes         []string
+	AutoProvision  bool
+	AdminGroup     string
+	GroupMappings  []groupMapping
+	Enabled        bool
+	AllowedDomains []string
+	UpdatedAt      time.Time
+	SCIMTokenHash  string
 }
 
 type groupMapping struct {
@@ -73,16 +74,21 @@ func newOIDCCache() *oidcCache {
 	return &oidcCache{clients: map[string]*oidcClient{}}
 }
 
-const providerColumns = `id, slug, name, kind, issuer, client_id, client_secret, webhook_secret, scopes, auto_provision, admin_group, group_mappings, enabled, updated_at, scim_token_hash`
+const providerColumns = `id, slug, name, kind, issuer, client_id, client_secret, webhook_secret, scopes, auto_provision, admin_group, group_mappings, enabled, updated_at, scim_token_hash, allowed_domains`
 
 func scanProvider(row pgx.Row) (*providerRow, error) {
 	p := &providerRow{}
 	var mappings []byte
-	err := row.Scan(&p.ID, &p.Slug, &p.Name, &p.Kind, &p.Issuer, &p.ClientID, &p.ClientSecret, &p.WebhookSecret, &p.Scopes, &p.AutoProvision, &p.AdminGroup, &mappings, &p.Enabled, &p.UpdatedAt, &p.SCIMTokenHash)
+	err := row.Scan(&p.ID, &p.Slug, &p.Name, &p.Kind, &p.Issuer, &p.ClientID, &p.ClientSecret, &p.WebhookSecret, &p.Scopes, &p.AutoProvision, &p.AdminGroup, &mappings, &p.Enabled, &p.UpdatedAt, &p.SCIMTokenHash, &p.AllowedDomains)
 	if err != nil {
 		return nil, err
 	}
 	return p, json.Unmarshal(mappings, &p.GroupMappings)
+}
+
+func (p *providerRow) allowsEmail(email string) bool {
+	at := strings.LastIndex(email, "@")
+	return len(p.AllowedDomains) == 0 || (at > 0 && slices.Contains(p.AllowedDomains, strings.ToLower(email[at+1:])))
 }
 
 func (s *Server) redirectURI(slug string) string {
@@ -262,12 +268,15 @@ func (s *Server) resolveOIDCUser(ctx context.Context, p *providerRow, c *idClaim
 	}
 	email := strings.ToLower(strings.TrimSpace(c.Email))
 	verified := c.EmailVerified != nil && *c.EmailVerified
-	var userID, status string
-	var created bool
+	var userID, accountEmail, status string
+	var created, denied bool
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT u.id, u.status FROM user_identities i JOIN users u ON u.id = i.user_id WHERE i.provider_id = $1 AND i.subject = $2`, p.ID, c.Subject).Scan(&userID, &status)
+		err := tx.QueryRow(ctx, `SELECT u.id, u.email, u.status FROM user_identities i JOIN users u ON u.id = i.user_id WHERE i.provider_id = $1 AND i.subject = $2`, p.ID, c.Subject).Scan(&userID, &accountEmail, &status)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if email == "" || !verified {
+				return nil
+			}
+			if denied = !p.allowsEmail(email); denied {
 				return nil
 			}
 			err = tx.QueryRow(ctx, `SELECT id, status FROM users WHERE email = $1`, email).Scan(&userID, &status)
@@ -286,6 +295,8 @@ func (s *Server) resolveOIDCUser(ctx context.Context, p *providerRow, c *idClaim
 			}
 		} else if err != nil {
 			return err
+		} else if denied = !p.allowsEmail(accountEmail); denied {
+			return nil
 		}
 		if userID == "" || status != "active" {
 			return nil
@@ -307,7 +318,7 @@ func (s *Server) resolveOIDCUser(ctx context.Context, p *providerRow, c *idClaim
 			return err
 		}
 		if verified && email != "" {
-			err := s.linkMailboxForIdentity(ctx, tx, userID, email, p.AutoProvision)
+			err := s.linkMailboxForIdentity(ctx, tx, p, userID, email, p.AutoProvision)
 			if created {
 				return err
 			}
@@ -326,6 +337,8 @@ func (s *Server) resolveOIDCUser(ctx context.Context, p *providerRow, c *idClaim
 		return "", "", err
 	}
 	switch {
+	case denied:
+		return "", "domain_not_allowed", nil
 	case userID == "" && (email == "" || !verified):
 		return "", "email_unverified", nil
 	case userID == "":
@@ -506,7 +519,10 @@ func (s *Server) applyGroupMappings(ctx context.Context, tx pgx.Tx, userID strin
 
 var errSharedAddress = errors.New("address belongs to a shared mailbox")
 
-func (s *Server) linkMailboxForIdentity(ctx context.Context, tx pgx.Tx, userID, email string, provision bool) error {
+func (s *Server) linkMailboxForIdentity(ctx context.Context, tx pgx.Tx, p *providerRow, userID, email string, provision bool) error {
+	if !p.allowsEmail(email) {
+		return nil
+	}
 	if err := lockAddress(ctx, tx, email); err != nil {
 		return err
 	}
