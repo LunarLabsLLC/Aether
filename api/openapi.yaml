@@ -7042,7 +7042,7 @@ components:
                 storageBytes: { type: integer }
     IdentityProvider:
       type: object
-      required: [id, slug, name, kind, issuer, clientId, hasClientSecret, hasWebhookSecret, webhookUrl, scopes, autoProvision, adminGroup, groupMappings, enabled, redirectUri]
+      required: [id, slug, name, kind, issuer, clientId, hasClientSecret, hasWebhookSecret, webhookUrl, scopes, autoProvision, adminGroup, groupMappings, enabled, allowedDomains, redirectUri]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
@@ -7058,6 +7058,7 @@ components:
         adminGroup: { type: string }
         groupMappings: { type: array, items: { $ref: "#/components/schemas/GroupMapping" } }
         enabled: { type: boolean }
+        allowedDomains: { type: array, items: { type: string }, description: Email domains this provider may act for. Empty means any domain. }
         redirectUri: { type: string }
     IdentityProviderInput:
       type: object
@@ -7075,6 +7076,7 @@ components:
         adminGroup: { type: string }
         groupMappings: { type: array, items: { $ref: "#/components/schemas/GroupMapping" } }
         enabled: { type: boolean }
+        allowedDomains: { type: array, maxItems: 100, items: { type: string }, description: "Email domains this provider may act for, matched exactly. Empty means any domain. Omit on update to keep the stored list." }
     GroupMapping:
       type: object
       required: [group, orgId, role]

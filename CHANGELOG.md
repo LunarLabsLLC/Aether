@@ -4,6 +4,12 @@ All notable changes to Aether are recorded in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, a minor version may change the API or the configuration; the notes for that version say how.
 
+## Unreleased
+
+### Added
+
+- Identity providers have an **Allowed email domains** list. When it is set, the provider can only sign in, create, link or manage accounts and mailboxes on those domains, through web sign-in, access tokens, SCIM and webhooks. Set it on servers that host more than one organization. Existing providers keep an empty list, which allows any domain.
+
 ## 0.3.0 - 2026-12-12
 
 ### Added

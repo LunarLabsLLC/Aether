@@ -51,6 +51,7 @@ const makeSchema = (requireSecret: boolean) =>
     clientSecret: requireSecret ? z.string().min(1, "Enter the client secret.") : z.string(),
     webhookSecret: z.string(),
     scopes: z.string().trim().min(1, "Enter at least the openid scope."),
+    allowedDomains: z.string().trim(),
     autoProvision: z.boolean(),
     adminGroup: z.string().trim(),
     groupMappings: z.array(mappingSchema),
@@ -207,6 +208,7 @@ function defaults(editing: Editing): Values {
       clientSecret: "",
       webhookSecret: "",
       scopes: p.scopes.join(" "),
+      allowedDomains: p.allowedDomains.join(" "),
       autoProvision: p.autoProvision,
       adminGroup: p.adminGroup,
       groupMappings: p.groupMappings.map(mappingToRow),
@@ -222,6 +224,7 @@ function defaults(editing: Editing): Values {
     clientSecret: "",
     webhookSecret: "",
     scopes: halo ? HALO_SCOPES : "openid profile email",
+    allowedDomains: "",
     autoProvision: false,
     adminGroup: "",
     groupMappings: [],
@@ -255,6 +258,7 @@ function ProviderDialog({ editing, organizations, onClose }: { editing: Editing;
         clientSecret: v.clientSecret || undefined,
         webhookSecret: v.webhookSecret || undefined,
         scopes: v.scopes.split(/\s+/).filter(Boolean),
+        allowedDomains: v.allowedDomains.split(/[\s,]+/).filter(Boolean),
         groupMappings: v.groupMappings.map(rowToMapping),
       }
       return editing.mode === "edit"
@@ -653,6 +657,9 @@ function Provisioning({ form, organizations }: { form: UseFormReturn<Values>; or
 
   return (
     <div className="flex flex-col gap-4">
+      <Field id="idp-allowed-domains" label="Allowed email domains" hint="Separated by spaces. Leave empty to allow any domain.">
+        <Input id="idp-allowed-domains" placeholder="example.com" autoComplete="off" spellCheck={false} className="font-mono" {...form.register("allowedDomains")} />
+      </Field>
       <SwitchField control={form.control} name="autoProvision" id="idp-autoProvision" label="Create accounts on first sign-in" hint="When off, only people who already have an Aether account or mailbox can sign in." />
       <Field id="idp-admin-group" label="Platform administrator group" hint="Members of this group become platform administrators. Leave empty to grant nobody.">
         <Input id="idp-admin-group" autoComplete="off" spellCheck={false} className="font-mono" {...form.register("adminGroup")} />

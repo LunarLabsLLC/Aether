@@ -104,6 +104,7 @@
       "invalid_token": "El proveedor de identidad devolvió una respuesta no válida. Contacta con tu administrador.",
       "email_unverified": "Tu proveedor de identidad no ha verificado tu dirección de correo. Verifícala allí e inténtalo de nuevo.",
       "not_provisioned": "Tu cuenta aún no tiene acceso a Aether. Pide a tu administrador que te añada.",
+      "domain_not_allowed": "Tu dominio de correo no está permitido para este método de inicio de sesión. Elige otro método o contacta con tu administrador.",
       "account_disabled": "Esta cuenta está suspendida. Contacta con tu administrador.",
       "shared_mailbox": "Esta dirección es un buzón compartido y no puede iniciar sesión. Inicia sesión con tu propia cuenta; el buzón compartido aparecerá en la barra lateral cuando un administrador te añada.",
       "fallback": "Error al iniciar sesión ({code}). Inténtalo de nuevo o contacta con tu administrador."

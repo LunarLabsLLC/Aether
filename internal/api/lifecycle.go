@@ -140,9 +140,10 @@ func verifySignature(header string, body, secret []byte, now time.Time) bool {
 }
 
 func (s *Server) providerWebhook(w http.ResponseWriter, r *http.Request) {
-	var providerID string
+	var provider providerRow
 	var sealed []byte
-	err := s.db.QueryRow(r.Context(), `SELECT id, webhook_secret FROM oidc_providers WHERE slug = $1 AND enabled AND webhook_secret IS NOT NULL`, r.PathValue("slug")).Scan(&providerID, &sealed)
+	err := s.db.QueryRow(r.Context(), `SELECT id, webhook_secret, allowed_domains FROM oidc_providers WHERE slug = $1 AND enabled AND webhook_secret IS NOT NULL`, r.PathValue("slug")).Scan(&provider.ID, &sealed, &provider.AllowedDomains)
+	providerID := provider.ID
 	if errors.Is(err, pgx.ErrNoRows) {
 		notFound(w)
 		return
@@ -191,14 +192,15 @@ func (s *Server) providerWebhook(w http.ResponseWriter, r *http.Request) {
 		if duplicate = tag.RowsAffected() == 0; duplicate {
 			return nil
 		}
-		var current, suspendedBy string
-		err = tx.QueryRow(r.Context(), `SELECT u.id, u.status, u.suspended_by FROM user_identities i JOIN users u ON u.id = i.user_id WHERE i.provider_id = $1 AND i.subject = $2`, providerID, event.Data.TargetID).Scan(&userID, &current, &suspendedBy)
+		var id, email, current, suspendedBy string
+		err = tx.QueryRow(r.Context(), `SELECT u.id, u.email, u.status, u.suspended_by FROM user_identities i JOIN users u ON u.id = i.user_id WHERE i.provider_id = $1 AND i.subject = $2`, providerID, event.Data.TargetID).Scan(&id, &email, &current, &suspendedBy)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
-		if err != nil {
+		if err != nil || !provider.allowsEmail(email) {
 			return err
 		}
+		userID = id
 		switch {
 		case status == "":
 			_, err = tx.Exec(r.Context(), `DELETE FROM sessions WHERE user_id = $1`, userID)

@@ -981,6 +981,7 @@ export interface IdentityProvider {
   adminGroup: string
   groupMappings: GroupMapping[]
   enabled: boolean
+  allowedDomains: string[]
   redirectUri: string
 }
 
@@ -997,6 +998,7 @@ export interface IdentityProviderInput {
   adminGroup?: string
   groupMappings?: GroupMapping[]
   enabled?: boolean
+  allowedDomains?: string[]
 }
 
 export interface Discovery {

@@ -31,6 +31,7 @@ type identityProvider struct {
 	AdminGroup      string         `json:"adminGroup"`
 	GroupMappings   []groupMapping `json:"groupMappings"`
 	Enabled         bool           `json:"enabled"`
+	AllowedDomains  []string       `json:"allowedDomains"`
 	RedirectURI     string         `json:"redirectUri"`
 	HasWebhook      bool           `json:"hasWebhookSecret"`
 	WebhookURL      string         `json:"webhookUrl"`
@@ -39,18 +40,19 @@ type identityProvider struct {
 }
 
 type identityProviderInput struct {
-	Slug          string         `json:"slug"`
-	Name          string         `json:"name"`
-	Kind          string         `json:"kind"`
-	Issuer        string         `json:"issuer"`
-	ClientID      string         `json:"clientId"`
-	ClientSecret  *string        `json:"clientSecret"`
-	WebhookSecret *string        `json:"webhookSecret"`
-	Scopes        []string       `json:"scopes"`
-	AutoProvision bool           `json:"autoProvision"`
-	AdminGroup    string         `json:"adminGroup"`
-	GroupMappings []groupMapping `json:"groupMappings"`
-	Enabled       *bool          `json:"enabled"`
+	Slug           string         `json:"slug"`
+	Name           string         `json:"name"`
+	Kind           string         `json:"kind"`
+	Issuer         string         `json:"issuer"`
+	ClientID       string         `json:"clientId"`
+	ClientSecret   *string        `json:"clientSecret"`
+	WebhookSecret  *string        `json:"webhookSecret"`
+	Scopes         []string       `json:"scopes"`
+	AutoProvision  bool           `json:"autoProvision"`
+	AdminGroup     string         `json:"adminGroup"`
+	GroupMappings  []groupMapping `json:"groupMappings"`
+	Enabled        *bool          `json:"enabled"`
+	AllowedDomains []string       `json:"allowedDomains"`
 }
 
 func (s *Server) toIdentityProvider(p *providerRow) identityProvider {
@@ -60,6 +62,7 @@ func (s *Server) toIdentityProvider(p *providerRow) identityProvider {
 		AdminGroup: p.AdminGroup, GroupMappings: nonNil(p.GroupMappings), Enabled: p.Enabled, RedirectURI: s.redirectURI(p.Slug),
 		HasWebhook: len(p.WebhookSecret) > 0, WebhookURL: strings.TrimRight(s.cfg.PublicURL.String(), "/") + "/api/v1/hooks/identity-providers/" + p.Slug,
 		SCIMEnabled: p.SCIMTokenHash != "", SCIMURL: strings.TrimRight(s.cfg.PublicURL.String(), "/") + "/api/v1/scim/" + p.Slug,
+		AllowedDomains: nonNil(p.AllowedDomains),
 	}
 }
 
@@ -101,6 +104,26 @@ func (s *Server) validIssuer(raw string) bool {
 	return u.Scheme == "https" || (u.Scheme == "http" && s.cfg.AllowHTTPIssuers)
 }
 
+func normalizeAllowedDomains(raw []string) ([]string, string) {
+	if raw == nil {
+		return nil, ""
+	}
+	domains := []string{}
+	for _, d := range raw {
+		d = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(d)), ".")
+		if !domainPattern.MatchString(d) || len(d) > 253 {
+			return nil, d + " is not a valid domain name."
+		}
+		if !slices.Contains(domains, d) {
+			domains = append(domains, d)
+		}
+	}
+	if len(domains) > 100 {
+		return nil, "List up to 100 domains."
+	}
+	return domains, ""
+}
+
 func (s *Server) validateProviderInput(w http.ResponseWriter, r *http.Request, in *identityProviderInput) bool {
 	in.Issuer = strings.TrimRight(strings.TrimSpace(in.Issuer), "/")
 	if in.Kind == "" {
@@ -112,6 +135,8 @@ func (s *Server) validateProviderInput(w http.ResponseWriter, r *http.Request, i
 			in.Scopes = append(in.Scopes, "groups")
 		}
 	}
+	domains, domainProblem := normalizeAllowedDomains(in.AllowedDomains)
+	in.AllowedDomains = domains
 	switch {
 	case !slugPattern.MatchString(in.Slug):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_slug", "Use lowercase letters, digits, and hyphens for the slug.")
@@ -125,6 +150,8 @@ func (s *Server) validateProviderInput(w http.ResponseWriter, r *http.Request, i
 		writeError(w, http.StatusUnprocessableEntity, "invalid_client", "Enter the client ID issued by the provider.")
 	case !slices.Contains(in.Scopes, "openid"):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_scopes", "Scopes must include openid.")
+	case domainProblem != "":
+		writeError(w, http.StatusUnprocessableEntity, "invalid_allowed_domains", domainProblem)
 	default:
 		for i := range in.GroupMappings {
 			m := &in.GroupMappings[i]
@@ -234,14 +261,14 @@ func (s *Server) saveIdentityProvider(w http.ResponseWriter, r *http.Request, p 
 	enabled := in.Enabled == nil || *in.Enabled
 	err := pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
 		if id == "" {
-			err := tx.QueryRow(r.Context(), `INSERT INTO oidc_providers (slug, name, kind, issuer, client_id, scopes, auto_provision, admin_group, group_mappings, enabled) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-				in.Slug, in.Name, in.Kind, in.Issuer, in.ClientID, in.Scopes, in.AutoProvision, in.AdminGroup, mappings, enabled).Scan(&id)
+			err := tx.QueryRow(r.Context(), `INSERT INTO oidc_providers (slug, name, kind, issuer, client_id, scopes, auto_provision, admin_group, group_mappings, enabled, allowed_domains) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce($11::text[], '{}')) RETURNING id`,
+				in.Slug, in.Name, in.Kind, in.Issuer, in.ClientID, in.Scopes, in.AutoProvision, in.AdminGroup, mappings, enabled, in.AllowedDomains).Scan(&id)
 			if err != nil {
 				return err
 			}
 		} else {
-			tag, err := tx.Exec(r.Context(), `UPDATE oidc_providers SET slug = $2, name = $3, kind = $4, issuer = $5, client_id = $6, scopes = $7, auto_provision = $8, admin_group = $9, group_mappings = $10, enabled = $11, updated_at = now() WHERE id = $1`,
-				id, in.Slug, in.Name, in.Kind, in.Issuer, in.ClientID, in.Scopes, in.AutoProvision, in.AdminGroup, mappings, enabled)
+			tag, err := tx.Exec(r.Context(), `UPDATE oidc_providers SET slug = $2, name = $3, kind = $4, issuer = $5, client_id = $6, scopes = $7, auto_provision = $8, admin_group = $9, group_mappings = $10, enabled = $11, allowed_domains = coalesce($12::text[], allowed_domains), updated_at = now() WHERE id = $1`,
+				id, in.Slug, in.Name, in.Kind, in.Issuer, in.ClientID, in.Scopes, in.AutoProvision, in.AdminGroup, mappings, enabled, in.AllowedDomains)
 			if err != nil {
 				return err
 			}
@@ -290,7 +317,7 @@ func (s *Server) saveIdentityProvider(w http.ResponseWriter, r *http.Request, p 
 	if r.Method == http.MethodPost {
 		status, action = http.StatusCreated, "identity_provider.create"
 	}
-	s.audit(r.Context(), r, p, nil, action, "identity_provider", id, map[string]any{"slug": in.Slug, "issuer": in.Issuer, "secretChanged": in.ClientSecret != nil, "webhookSecretChanged": in.WebhookSecret != nil})
+	s.audit(r.Context(), r, p, nil, action, "identity_provider", id, map[string]any{"slug": in.Slug, "issuer": in.Issuer, "secretChanged": in.ClientSecret != nil, "webhookSecretChanged": in.WebhookSecret != nil, "allowedDomains": row.AllowedDomains})
 	writeJSON(w, status, s.toIdentityProvider(row))
 }
 

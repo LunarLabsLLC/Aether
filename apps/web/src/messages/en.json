@@ -105,6 +105,7 @@
       "invalid_token": "The identity provider returned an invalid response. Contact your administrator.",
       "email_unverified": "Your identity provider has not verified your email address. Verify it there, then try again.",
       "not_provisioned": "Your account does not have access to Aether yet. Ask your administrator to add you.",
+      "domain_not_allowed": "Your email domain is not allowed for this sign-in method. Choose another method, or contact your administrator.",
       "account_disabled": "This account is suspended. Contact your administrator.",
       "limit_reached": "Your organization has reached its mailbox or storage limit, so a mailbox could not be created for you. Ask your administrator.",
       "shared_mailbox": "This address is a shared mailbox and cannot sign in. Sign in with your own account; the shared mailbox appears in your sidebar once an administrator adds you.",

@@ -104,6 +104,7 @@
       "invalid_token": "O provedor de identidade retornou uma resposta inválida. Fale com o administrador.",
       "email_unverified": "Seu provedor de identidade ainda não verificou seu endereço de e-mail. Verifique lá e tente novamente.",
       "not_provisioned": "Sua conta ainda não tem acesso ao Aether. Peça ao administrador para adicionar você.",
+      "domain_not_allowed": "Seu domínio de e-mail não é permitido para este método de login. Escolha outro método ou fale com o administrador.",
       "account_disabled": "Esta conta está suspensa. Fale com o administrador.",
       "shared_mailbox": "Este endereço é uma caixa compartilhada e não pode fazer login. Entre com sua própria conta; a caixa compartilhada aparecerá na barra lateral quando um administrador adicionar você.",
       "fallback": "Falha ao entrar ({code}). Tente novamente ou fale com o administrador."
